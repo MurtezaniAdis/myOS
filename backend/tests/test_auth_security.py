@@ -66,6 +66,12 @@ class AuthSecurityTests(unittest.TestCase):
             self.comment_id = self.comment.id
             self.distro_id = self.distro.id
 
+    def test_health_endpoint_returns_ok(self):
+        response = self.client.get("/health")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"status": "ok"})
+
     def authenticate(self, user_id):
         with self.client.session_transaction() as browser_session:
             browser_session["user_id"] = user_id

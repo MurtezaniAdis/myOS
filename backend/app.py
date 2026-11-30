@@ -97,6 +97,11 @@ db.init_app(app)
 YT_KEY = os.getenv("YOUTUBE_API_KEY")
 
 
+@app.route('/health', methods=['GET'])
+def health_check():
+    return jsonify({"status": "ok"}), 200
+
+
 def get_authenticated_user():
     user_id = session.get("user_id")
     if user_id is None:

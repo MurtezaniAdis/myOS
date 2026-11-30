@@ -113,6 +113,7 @@ Das Seed-Skript ergänzt neue Distributionen und aktualisiert passende Namen, oh
 - `APP_ENV=production`, `DATABASE_URL`, einen generierten `SECRET_KEY` und `SESSION_COOKIE_SECURE=true` konfigurieren.
 - Bei Verwendung des Pages-Proxys `SESSION_COOKIE_SAMESITE=Lax` beibehalten und `SESSION_COOKIE_DOMAIN` nicht setzen.
 - Startbefehl: `gunicorn --bind 0.0.0.0:$PORT app:app`
+- Health-Endpoint: `GET /health` gibt `{"status":"ok"}` zurück. Er prüft nur, ob das Backend antwortet, nicht die Datenbank.
 
 ### Cloudflare-Pages-Frontend und API-Proxy
 
