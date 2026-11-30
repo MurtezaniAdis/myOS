@@ -1,114 +1,120 @@
 # myOS
 
-An interactive quiz that helps users find the ideal Linux distribution using a weighted matching algorithm.
+myOS hilft dir dabei, die Linux-Distribution zu finden, die am besten zu deinen Anforderungen passt. Ein gewichteter Matching-Algorithmus vergleicht deine Antworten mit den Eigenschaften der verfügbaren Distributionen.
 
-We started off as a team: Melih Güldogdu, Cristina Postoronca, Maisam Mohammadi and Adis Murtezani.
-I decided to keep working on the project on my own to keep learning.
+Das Projekt begann als Teamarbeit von Melih Güldogdu, Cristina Postoronca, Maisam Mohammadi und Adis Murtezani. Ich entwickle es inzwischen eigenständig weiter, um dazuzulernen und das Projekt auszubauen.
 
-## Key Features
+## Architektur
 
-- **Data pipeline:** scrapes data from DistroWatch and enriches it locally with UI and release-cycle attributes.
-- **Matching logic:** a weighted algorithm evaluates 12 categories. Match scores are normalized and capped at 100%.
-- **Database:** SQLite locally or PostgreSQL in production. PostgreSQL uses `DATABASE_URL`.
-- **Community:** forum with posts and comments, user profiles, favorite OS.
+[![Architekturdiagramm von myOS](https://gitdiagram.com/murtezaniadis/myos/diagram.png)](https://gitdiagram.com/murtezaniadis/myos?utm_source=readme&utm_medium=picture)
 
-## Project Structure
+## Funktionen
 
-```
+- **Distributionen vergleichen:** Ein gewichteter Algorithmus bewertet 12 Kategorien; die Ergebnisse werden auf maximal 100 % normiert.
+- **Aktuelle Daten:** Ein Scraper sammelt Distributionsdaten. Zusätzliche Angaben zu Benutzeroberfläche und Release-Zyklus werden lokal ergänzt.
+- **Community:** Forum mit Beiträgen und Kommentaren, Benutzerprofile und Favoriten.
+- **Datenbank:** SQLite für die lokale Entwicklung und PostgreSQL für den produktiven Betrieb.
+
+## Technologie und Projektstruktur
+
+- **Backend:** Flask und SQLAlchemy (Port `3100`)
+- **Frontend:** React und Vite (Port `8080`)
+- **Daten:** `backend/data/os.json` enthält die Distributionsdaten für den Import.
+- **API-Proxy:** Eine Cloudflare-Pages-Function leitet API-Anfragen an das Backend weiter.
+
+```text
 myos/
-├── run_project.py          one-command setup and start
-├── backend/                Flask API (port 3100)
-│   ├── app.py              routes
-│   ├── models.py           SQLAlchemy models
-│   ├── services/           recommender, security links, DB loading
-│   ├── scripts/            scraper, data enrichment, DB seeding
-│   └── data/os.json        scraped distro data (input for seeding)
-└── frontend/               React + Vite (port 8080)
-    ├── functions/api/      Cloudflare Pages proxy
-    └── src/
-        ├── pages/          one folder per feature (home, auth, account, forum, glossary, quiz)
-        ├── components/     shared UI (navbar, footer, ...)
-        ├── context/        auth context
-        ├── utils/          logo lookup, PDF export
-        ├── styles/
-        └── assets/images/
+├── run_project.py          Einrichtung und Start des Projekts
+├── backend/                Flask-API
+│   ├── app.py              API-Routen
+│   ├── models.py           SQLAlchemy-Modelle
+│   ├── services/           Matching, Datenbank und weitere Dienste
+│   ├── scripts/            Scraper, Datenanreicherung und Datenbank-Setup
+│   └── data/os.json        Distributionsdaten
+└── frontend/               React- und Vite-Anwendung
+    ├── functions/api/      Cloudflare-Pages-API-Proxy
+    └── src/                Seiten, Komponenten, Styles und Assets
 ```
 
-## Prerequisites
+## Lokal starten
 
-- Python 3.10+
-- Node.js & npm
+### Voraussetzungen
 
-## Installation and Execution
+- Python 3.10 oder neuer
+- Node.js und npm
 
-**1. Virtual environment**
+### 1. Virtuelle Umgebung erstellen
 
 Windows:
 
-```
+```powershell
 python -m venv venv
 .\venv\Scripts\activate
 ```
 
 Linux / macOS:
 
-```
+```bash
 python3 -m venv venv
 source venv/bin/activate
 ```
 
-**2. Environment file**
+### 2. Umgebungsvariablen einrichten
 
-Copy `backend/.env.example` to `backend/.env`. Generate a secret with:
+Kopiere `backend/.env.example` nach `backend/.env` und erstelle einen geheimen Schlüssel:
 
-```
+```bash
 python -c "import secrets; print(secrets.token_hex(32))"
 ```
 
-Set the generated value as `SECRET_KEY`. Add `YOUTUBE_API_KEY` only if you want to use YouTube Data API lookups. Leave `DATABASE_URL` empty for the local SQLite database, or set `DATABASE_PATH` to choose its location.
+Trage den Wert als `SECRET_KEY` ein. `YOUTUBE_API_KEY` ist nur erforderlich, wenn du YouTube-Data-API-Abfragen verwenden möchtest. Ohne `DATABASE_URL` verwendet das Projekt lokal SQLite. Mit `DATABASE_PATH` kannst du den Speicherort der SQLite-Datenbank festlegen.
 
-The backend loads the project-root `.env.local` first (used by the Neon CLI), then the backend `.env`. Existing process environment variables take precedence.
+Das Backend lädt zuerst die `.env.local` im Projektverzeichnis (zum Beispiel für die Neon CLI) und danach `backend/.env`. Bereits gesetzte Prozess-Umgebungsvariablen haben Vorrang. Halte Dateien mit Zugangsdaten privat; sie gehören nicht ins Git-Repository.
 
-**3. Launch**
+### 3. Projekt starten
 
-The script installs Python and Node dependencies, initializes the database and starts both servers.
+Das Startskript installiert die Python- und Node-Abhängigkeiten, initialisiert die Datenbank und startet Backend sowie Frontend:
 
-```
+```bash
 python run_project.py
 ```
 
-(`python3` on Linux / macOS.) The frontend runs on http://localhost:8080.
+Unter Linux und macOS kannst du stattdessen `python3 run_project.py` verwenden. Das Frontend ist anschließend unter [http://localhost:8080](http://localhost:8080) erreichbar. Für die reine Frontend-Entwicklung:
 
-Frontend only: `cd frontend && npm run dev`.
+```bash
+cd frontend
+npm run dev
+```
 
-The Vite development server proxies `/api` to the local Flask server. No frontend API URL override is needed for local development.
+Der Vite-Entwicklungsserver leitet `/api` lokal an das Flask-Backend weiter. Für die lokale Entwicklung ist keine zusätzliche API-URL-Konfiguration im Frontend nötig.
 
-## Production deployment
+## Deployment
 
-### Database
+Das Backend ist für Render und das Frontend für Cloudflare Pages vorgesehen. **Einen öffentlichen Deployment-Link stelle ich derzeit nicht bereit:** Beim kostenlosen Render-Tarif wird das Backend nach 15 Minuten Inaktivität heruntergefahren. Der nächste Aufruf muss den Dienst erst wieder starten und kann deshalb deutlich verzögert sein. Ein verlässlich jederzeit erreichbares Live-Demo ist damit nicht gewährleistet.
 
-Set `DATABASE_URL` on Render to the PostgreSQL connection string from Neon. The production requirements include both `psycopg2-binary` and `psycopg[binary]` so SQLAlchemy URLs using either PostgreSQL driver work; SQLAlchemy also checks pooled connections before reusing them.
+### Datenbank und Distributionsdaten
 
-The bundled `backend/data/os.json` may contain only the 14 built-in fallback distributions. To collect the current active Linux catalog and import it into Neon, run these commands from `backend` on your local machine:
+Für den produktiven Betrieb wird `DATABASE_URL` auf Render auf die PostgreSQL-Verbindungszeichenfolge von Neon gesetzt. Die Produktionsabhängigkeiten unterstützen beide von SQLAlchemy verwendeten PostgreSQL-Treiber (`psycopg2-binary` und `psycopg[binary]`). SQLAlchemy prüft außerdem gepoolte Verbindungen vor der Wiederverwendung.
 
-1. Ensure the project-root `.env.local` contains the Neon `DATABASE_URL` (run `neon env pull` if needed). Keep this file private; it is ignored by Git.
-2. Install backend and scraper dependencies with `python -m pip install -r requirements.txt -r requirements-scraper.txt`.
-3. Generate and enrich the dataset with `python -m scripts.scraper` and `python -m scripts.enrich_os_data`.
-4. Import it with `python -m scripts.setup_db`.
+Die mitgelieferte Datei `backend/data/os.json` kann nur die 14 integrierten Fallback-Distributionen enthalten. Um den aktuellen Linux-Katalog lokal zu erstellen und nach Neon zu importieren, führe die folgenden Schritte im Verzeichnis `backend` aus:
 
-The seed script adds new distributions and refreshes matching names without deleting existing rows or changing their IDs. It is not a schema migration tool. It uses the same `DATABASE_URL` as the running application.
-For future schema migrations, use Neon's `DATABASE_URL_UNPOOLED` (direct connection); keep the pooled `DATABASE_URL` for normal application traffic.
+1. Stelle sicher, dass `.env.local` im Projektverzeichnis die Neon-`DATABASE_URL` enthält (bei Bedarf `neon env pull` ausführen). Die Datei ist in Git ignoriert und muss privat bleiben.
+2. Installiere Backend- und Scraper-Abhängigkeiten: `python -m pip install -r requirements.txt -r requirements-scraper.txt`
+3. Erstelle und ergänze den Datensatz: `python -m scripts.scraper` und anschließend `python -m scripts.enrich_os_data`
+4. Importiere die Daten: `python -m scripts.setup_db`
 
-### Render backend
+Das Seed-Skript ergänzt neue Distributionen und aktualisiert passende Namen, ohne bestehende Zeilen zu löschen oder ihre IDs zu ändern. Es ersetzt keine Schema-Migration. Für Schema-Migrationen `DATABASE_URL_UNPOOLED` (direkte Verbindung) verwenden; für den normalen Anwendungsbetrieb bleibt `DATABASE_URL` die gepoolte Verbindung.
 
-- Install dependencies with `pip install -r requirements-production.txt` from `backend`.
-- Configure `APP_ENV=production`, `DATABASE_URL`, a generated `SECRET_KEY`, and `SESSION_COOKIE_SECURE=true`.
-- Keep `SESSION_COOKIE_SAMESITE=Lax` and leave `SESSION_COOKIE_DOMAIN` unset when using the Pages proxy.
-- Start the service with `gunicorn --bind 0.0.0.0:$PORT app:app`.
+### Render-Backend
 
-### Cloudflare Pages frontend and API proxy
+- Abhängigkeiten aus `backend` mit `pip install -r requirements-production.txt` installieren.
+- `APP_ENV=production`, `DATABASE_URL`, einen generierten `SECRET_KEY` und `SESSION_COOKIE_SECURE=true` konfigurieren.
+- Bei Verwendung des Pages-Proxys `SESSION_COOKIE_SAMESITE=Lax` beibehalten und `SESSION_COOKIE_DOMAIN` nicht setzen.
+- Startbefehl: `gunicorn --bind 0.0.0.0:$PORT app:app`
 
-- Set the Pages project root to `frontend`, build command to `npm run build`, and output directory to `dist`.
-- Set the build environment variable `VITE_API_URL=/api`.
-- Set the Pages Function environment variable `API_ORIGIN` to the Render service origin, such as `https://myos-api.onrender.com` (origin only, no path).
-- The Function in `frontend/functions/api/[[path]].js` forwards `/api/...` requests to Render. The browser therefore talks only to the Pages origin, allowing the session cookie to remain same-origin. Do not set `SESSION_COOKIE_DOMAIN` to the Render domain.
+### Cloudflare-Pages-Frontend und API-Proxy
+
+- Projektverzeichnis: `frontend`; Build-Befehl: `npm run build`; Ausgabeverzeichnis: `dist`.
+- Build-Umgebungsvariable: `VITE_API_URL=/api`.
+- Pages-Function-Umgebungsvariable `API_ORIGIN` auf den Ursprung des Render-Dienstes setzen, zum Beispiel `https://myos-api.onrender.com` (ohne zusätzlichen Pfad).
+- Die Function in `frontend/functions/api/[[path]].js` leitet `/api/...`-Anfragen an Render weiter. Der Browser kommuniziert dadurch nur mit der Pages-Domain und das Session-Cookie bleibt same-origin. `SESSION_COOKIE_DOMAIN` darf nicht auf die Render-Domain gesetzt werden.
