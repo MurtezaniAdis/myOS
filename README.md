@@ -6,6 +6,8 @@ Das Projekt begann als Teamarbeit von Melih Güldogdu, Cristina Postoronca, Mais
 
 ## Architektur
 
+Klicke auf das Diagramm, um die Architektur in GitDiagram anzusehen.
+
 [![Architekturdiagramm von myOS](https://gitdiagram.com/murtezaniadis/myos/diagram.png)](https://gitdiagram.com/murtezaniadis/myos?utm_source=readme&utm_medium=picture)
 
 ## Funktionen
