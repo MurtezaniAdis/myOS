@@ -111,6 +111,7 @@ Das Seed-Skript ergänzt neue Distributionen und aktualisiert passende Namen, oh
 
 - Abhängigkeiten aus `backend` mit `pip install -r requirements-production.txt` installieren.
 - `APP_ENV=production`, `DATABASE_URL`, einen generierten `SECRET_KEY` und `SESSION_COOKIE_SECURE=true` konfigurieren.
+- Für gemeinsame Limits über mehrere Worker oder Instanzen optional `LIMITER_STORAGE_URI=redis://...` konfigurieren. Ohne diese Variable verwendet das Backend speicherbasierte Limits pro Prozess.
 - Bei Verwendung des Pages-Proxys `SESSION_COOKIE_SAMESITE=Lax` beibehalten und `SESSION_COOKIE_DOMAIN` nicht setzen.
 - Startbefehl: `gunicorn --bind 0.0.0.0:$PORT app:app`
 - Health-Endpoint: `GET /health` gibt `{"status":"ok"}` zurück. Er prüft nur, ob das Backend antwortet, nicht die Datenbank.

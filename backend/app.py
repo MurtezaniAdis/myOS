@@ -6,6 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request, session
 from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from googleapiclient.discovery import build
 from sqlalchemy.engine import URL
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -18,6 +20,21 @@ from services.security import get_security_info
 load_dotenv(Path(__file__).resolve().parent.parent / ".env.local")
 load_dotenv()
 app = Flask(__name__)
+
+
+def get_client_ip():
+    cloudflare_ip = request.headers.get("CF-Connecting-IP", "").strip()
+    if cloudflare_ip:
+        return cloudflare_ip.split(",", 1)[0].strip()
+    return get_remote_address() or "unknown"
+
+
+limiter = Limiter(
+    key_func=get_client_ip,
+    app=app,
+    default_limits=[],
+    storage_uri=os.getenv("LIMITER_STORAGE_URI", "").strip() or "memory://",
+)
 
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 if APP_ENV not in {"development", "production"}:
@@ -97,6 +114,13 @@ db.init_app(app)
 YT_KEY = os.getenv("YOUTUBE_API_KEY")
 
 
+@app.errorhandler(429)
+def ratelimit_handler(_error):
+    return jsonify({
+        "message": "Zu viele Anfragen. Bitte versuche es spaeter erneut."
+    }), 429
+
+
 @app.route('/health', methods=['GET'])
 def health_check():
     return jsonify({"status": "ok"}), 200
@@ -168,6 +192,7 @@ def get_yt_link(distro_name):
 
 
 @app.route('/auth/register', methods=['POST'])
+@limiter.limit("10 per hour")
 def register():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -193,6 +218,7 @@ def register():
 
 
 @app.route('/auth/login', methods=['POST'])
+@limiter.limit("10 per minute")
 def login():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -347,6 +373,7 @@ def get_posts():
 
 
 @app.route('/forum/posts', methods=['POST'])
+@limiter.limit("10 per hour")
 def create_post():
     user = get_authenticated_user()
     if not user:
@@ -414,6 +441,7 @@ def get_user_profile(username):
 
 
 @app.route('/forum/posts/<int:post_id>/comments', methods=['POST'])
+@limiter.limit("30 per hour")
 def add_comment(post_id):
     user = get_authenticated_user()
     if not user:

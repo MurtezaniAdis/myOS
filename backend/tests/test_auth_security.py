@@ -8,7 +8,7 @@ os.environ["PYTHON_DOTENV_DISABLED"] = "true"
 
 from werkzeug.security import generate_password_hash
 
-from app import app, db
+from app import app, db, limiter
 from models import Comment, Distribution, Post, User
 from services.distro_loader import load_distros_from_db
 
@@ -22,6 +22,7 @@ class AuthSecurityTests(unittest.TestCase):
         )
 
     def setUp(self):
+        limiter.reset()
         self.client = app.test_client()
         with app.app_context():
             db.drop_all()
@@ -201,6 +202,31 @@ class AuthSecurityTests(unittest.TestCase):
     def test_login_rejects_missing_input_without_server_error(self):
         response = self.client.post("/auth/login", json={"username": "owner"})
         self.assertEqual(response.status_code, 400)
+
+    def test_login_is_rate_limited_by_cloudflare_client_ip(self):
+        headers = {"CF-Connecting-IP": "203.0.113.10"}
+
+        for _ in range(10):
+            response = self.client.post(
+                "/auth/login",
+                json={"username": "owner", "password": "wrong-pass"},
+                headers=headers,
+            )
+            self.assertEqual(response.status_code, 401)
+
+        response = self.client.post(
+            "/auth/login",
+            json={"username": "owner", "password": "wrong-pass"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 429)
+
+        response = self.client.post(
+            "/auth/login",
+            json={"username": "owner", "password": "wrong-pass"},
+            headers={"CF-Connecting-IP": "203.0.113.11"},
+        )
+        self.assertEqual(response.status_code, 401)
 
     def test_distro_loader_reads_the_active_sqlalchemy_database(self):
         with app.app_context():
