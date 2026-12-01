@@ -184,9 +184,8 @@ class AuthSecurityTests(unittest.TestCase):
             {"username": "new_user"},
             {"username": "new_user", "password": "short"},
             {"username": "bad-name", "password": "valid-pass"},
-            {"username": "new_user", "password": "has space"},
             {"username": "a" * 16, "password": "valid-pass"},
-            {"username": "new_user", "password": "p" * 21},
+            {"username": "new_user", "password": "p" * 129},
         ]
         for data in invalid_inputs:
             with self.subTest(data=data):
@@ -195,9 +194,64 @@ class AuthSecurityTests(unittest.TestCase):
 
         response = self.client.post(
             "/auth/register",
-            json={"username": "new_user", "password": "valid-pass"},
+            json={"username": "new_user", "password": "valid pass phrase"},
         )
         self.assertEqual(response.status_code, 201)
+
+        response = self.client.post(
+            "/auth/register",
+            json={"username": "boundary_user", "password": "p" * 128},
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_post_and_comment_text_validation(self):
+        self.authenticate(self.owner_id)
+
+        response = self.client.post(
+            "/forum/posts",
+            json={"title": "t" * 200, "content": "c" * 10000},
+        )
+        self.assertEqual(response.status_code, 201)
+
+        boundary_post_id = response.json["post_id"]
+        response = self.client.post(
+            f"/forum/posts/{boundary_post_id}/comments",
+            json={"content": "c" * 10000},
+        )
+        self.assertEqual(response.status_code, 201)
+
+        invalid_posts = [
+            {"title": None, "content": "Valid content"},
+            {"title": 123, "content": "Valid content"},
+            {"title": "   ", "content": "Valid content"},
+            {"title": "t" * 201, "content": "Valid content"},
+            {"title": "Valid title", "content": None},
+            {"title": "Valid title", "content": 123},
+            {"title": "Valid title", "content": "   "},
+            {"title": "Valid title", "content": "c" * 10001},
+        ]
+        for data in invalid_posts:
+            with self.subTest(data=data):
+                response = self.client.post("/forum/posts", json=data)
+                self.assertEqual(response.status_code, 400)
+
+        response = self.client.post(
+            f"/forum/posts/{self.post_id}/comments",
+            json={"content": "c" * 10001},
+        )
+        self.assertEqual(response.status_code, 400)
+
+        response = self.client.put(
+            f"/forum/posts/{self.post_id}",
+            json={"title": None},
+        )
+        self.assertEqual(response.status_code, 400)
+
+        response = self.client.put(
+            f"/forum/comments/{self.comment_id}",
+            json={"content": "   "},
+        )
+        self.assertEqual(response.status_code, 400)
 
     def test_login_rejects_missing_input_without_server_error(self):
         response = self.client.post("/auth/login", json={"username": "owner"})

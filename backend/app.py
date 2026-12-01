@@ -140,19 +140,30 @@ def validate_auth_input(username, password, is_login):
     if username.strip() == "" or password.strip() == "":
         return "Username and password cannot be empty or only spaces!"
 
-    password_length = len(password.encode("utf-16-le", errors="surrogatepass")) // 2
-    if not is_login and password_length < 6:
-        return "Password must be at least 6 characters long!"
+    password_length = len(password)
+    if not is_login and password_length < 8:
+        return "Password must be at least 8 characters long!"
 
-    if len(username) > 15 or password_length > 20:
-        return "Stop bullshitting around with long usernames or passwords!"
-
-    if " " in password:
-        return "Password cannot contain spaces!"
+    if len(username) > 15:
+        return "Username can be at most 15 characters long!"
+    if password_length > 128:
+        return "Password can be at most 128 characters long!"
 
     if not re.fullmatch(r"[a-zA-Z0-9_]+", username):
         return "Username can only contain letters, numbers, and underscores!"
 
+    return None
+
+
+def validate_text_field(value, field_name, max_length, required=True):
+    if value is None and not required:
+        return None
+    if not isinstance(value, str):
+        return f"{field_name} must be a string!"
+    if value.strip() == "":
+        return f"{field_name} cannot be empty!"
+    if len(value) > max_length:
+        return f"{field_name} can be at most {max_length} characters long!"
     return None
 
 
@@ -383,9 +394,18 @@ def create_post():
     if not isinstance(data, dict):
         return jsonify({"message": "Invalid request body"}), 400
 
+    title = data.get('title')
+    content = data.get('content')
+    validation_error = validate_text_field(title, "Title", 200)
+    if validation_error:
+        return jsonify({"message": validation_error}), 400
+    validation_error = validate_text_field(content, "Content", 10000)
+    if validation_error:
+        return jsonify({"message": validation_error}), 400
+
     new_post = Post(
-        title=data.get('title'),
-        content=data.get('content'),
+        title=title,
+        content=content,
         user_id=user.id
     )
 
@@ -453,11 +473,13 @@ def add_comment(post_id):
     if not isinstance(data, dict):
         return jsonify({"error": "Invalid request body"}), 400
 
-    if not data.get('content'):
-        return jsonify({"error": "Content is required"}), 400
+    content = data.get('content')
+    validation_error = validate_text_field(content, "Content", 10000)
+    if validation_error:
+        return jsonify({"error": validation_error}), 400
 
     new_comment = Comment(
-        content=data.get('content'),
+        content=content,
         post_id=post_id,
         user_id=user.id
     )
@@ -535,8 +557,16 @@ def edit_post(post_id):
     if not isinstance(data, dict):
         return jsonify({"message": "Invalid request body"}), 400
 
-    post.title = data.get('title', post.title)
-    post.content = data.get('content', post.content)
+    if 'title' in data:
+        validation_error = validate_text_field(data['title'], "Title", 200)
+        if validation_error:
+            return jsonify({"message": validation_error}), 400
+        post.title = data['title']
+    if 'content' in data:
+        validation_error = validate_text_field(data['content'], "Content", 10000)
+        if validation_error:
+            return jsonify({"message": validation_error}), 400
+        post.content = data['content']
     db.session.commit()
 
     return jsonify({"message": "Post updated successfully"})
@@ -590,8 +620,9 @@ def edit_comment(comment_id):
         return jsonify({"message": "Invalid request body"}), 400
 
     new_content = data.get('content')
-    if not new_content:
-        return jsonify({"message": "Content cannot be empty"}), 400
+    validation_error = validate_text_field(new_content, "Content", 10000)
+    if validation_error:
+        return jsonify({"message": validation_error}), 400
 
     comment.content = new_content
     comment.edited_at = datetime.now(timezone.utc)
